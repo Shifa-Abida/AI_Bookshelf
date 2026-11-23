@@ -1,7 +1,7 @@
 package com.Organise.AI_Bookshelf.entity;
 
 import jakarta.persistence.*;
-import lombok.Data;
+
 import lombok.Getter;
 import lombok.Setter;
 
@@ -9,15 +9,21 @@ import lombok.Setter;
 @Table(
         name = "tools",
         uniqueConstraints = {
-                @UniqueConstraint(name = "uk_tool_name", columnNames = "name"),
-                @UniqueConstraint(name = "uk_tool_website_url", columnNames = "website_url")
+                @UniqueConstraint(
+                        name = "uk_user_tool_name",
+                        columnNames = {"user_id", "name"}
+                ),
+                @UniqueConstraint(
+                        name = "uk_user_tool_website",
+                        columnNames = {"user_id", "website_url"}
+                )
         },
 
 
         indexes = {
                 @Index(
                         name = "idx_tool_category",
-                        columnList = "category_id"
+                        columnList = "user_id, category_id"
                 )
         }
 
@@ -31,6 +37,15 @@ public class ToolEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(
+            name = "user_id",
+            nullable = false,
+            foreignKey = @ForeignKey(name = "fk_tool_user")
+    )
+    private UserEntity user;
+
+    @Column(nullable = false, length = 150)
     private String name;
     private String description;
 

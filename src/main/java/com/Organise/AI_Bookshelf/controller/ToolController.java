@@ -6,6 +6,7 @@ import com.Organise.AI_Bookshelf.dto.ToolSummaryDto;
 import com.Organise.AI_Bookshelf.exception.ToolNotFoundException;
 import com.Organise.AI_Bookshelf.projection.ToolSummaryProjection;
 import com.Organise.AI_Bookshelf.service.ToolService;
+import jakarta.persistence.EntityManager;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -22,6 +23,7 @@ import java.util.Optional;
 public class ToolController {
 
     private final ToolService toolService;
+    private final EntityManager entityManager;
 
     // Search tools by keyword
     @GetMapping("/api/tools/search")
