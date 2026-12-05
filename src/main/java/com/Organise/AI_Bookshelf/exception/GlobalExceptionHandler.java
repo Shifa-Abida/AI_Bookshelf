@@ -81,7 +81,6 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponseDto> handleValidationException(MethodArgumentNotValidException ex) {
-
         List<String> errorMessages = ex.getBindingResult()
                 .getFieldErrors()
                 .stream()
