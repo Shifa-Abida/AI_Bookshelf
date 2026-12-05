@@ -1,465 +1,119 @@
-# 📚 AI Bookshelf
+# AI Bookshelf
 
-**AI Bookshelf** is a backend application designed to organize and manage AI tools in one centralized platform. It allows users to store, retrieve, update, delete, and categorize AI tools through RESTful APIs.
+**AI Bookshelf is a personal AI tool management platform.** Every user has an independent bookshelf to add, organize, search, update, and remove the AI tools they personally use.
 
-The project is being developed using **Java and Spring Boot**, following a layered architecture and backend development best practices.
+The same AI product can appear in multiple users' bookshelves, but each saved tool is a separate record. One user's changes must never affect another user's copy.
 
-> 🚧 **Project Status: Under Development**
->
-> The backend currently includes CRUD APIs, validation, centralized exception handling, tool-category relationships, pagination, sorting, category filtering, keyword search, and Spring Data JPA projections. Advanced Hibernate and database optimization topics are being implemented incrementally.
+> **Status: Backend foundation and personal-ownership redesign implemented. Authentication and comprehensive isolation verification remain pending.**
 
----
+## Product concept
 
-## 🎯 Project Objectives
+| User | Personal bookshelf |
+|---|---|
+| User A | ChatGPT, Claude, Gemini |
+| User B | ChatGPT, Cursor, Perplexity |
+| User C | Gemini, Notion AI, Claude |
 
-- Build a structured platform to organize AI tools.
-- Implement RESTful APIs using Java and Spring Boot.
-- Design and manage relational database relationships.
-- Apply input validation and centralized exception handling.
-- Develop a scalable and maintainable backend architecture.
-- Gradually introduce advanced backend development concepts.
+### Core design rules
 
----
+- Every tool belongs to exactly one user.
+- Different users may save the same tool name and website URL.
+- Duplicate names and URLs are prevented within one user's bookshelf.
+- Categories are global shared reference data.
+- All tool operations must be scoped to the owning user.
+- The current API accepts `userId` as a temporary development parameter. This is **not authentication**; production endpoints must derive the owner from the authenticated principal.
 
-## 🛠️ Tech Stack
+## Tech stack
 
 | Technology | Purpose |
 |---|---|
-| Java | Backend programming language |
-| Spring Boot | Backend application framework |
-| Spring Data JPA | Database interaction |
-| Hibernate | ORM and entity management |
+| Java 25 | Backend language |
+| Spring Boot 4.1.1 | Application framework |
+| Spring Web MVC | REST APIs |
+| Spring Data JPA / Hibernate | ORM and persistence |
 | MySQL | Relational database |
-| Maven | Dependency management and build tool |
-| Lombok | Reduce boilerplate code |
-| ModelMapper | Entity and DTO mapping |
+| Maven | Build and dependency management |
 | Jakarta Bean Validation | Request validation |
+| Lombok / ModelMapper | Boilerplate and mapping |
+| JUnit 5 / Spring Boot Test | Test foundation |
 | Postman | API testing |
-| Git & GitHub | Version control |
 
----
+This repository currently contains the Spring Boot backend; a frontend is not present in the source tree.
 
-## 🏗️ Project Architecture
-
-The application follows a layered architecture to separate responsibilities and maintain clean, organized code.
+## Database design
 
 ```text
-src/main/java/com/Organise/AI_Bookshelf/
-│
-├── config/
-│   └── ModelMapperConfig.java
-│
-├── controller/
-│   └── ToolController.java
-│
-├── dto/
-│   ├── ErrorResponseDto.java
-│   ├── ToolRequestDto.java
-│   └── ToolResponseDto.java
-│
-├── entity/
-│   ├── ToolEntity.java
-│   └── CategoryEntity.java
-│
-├── exception/
-│   ├── GlobalExceptionHandler.java
-│   ├── ToolNotFoundException.java
-│   └── ToolAlreadyExistsException.java
-│
-├── projection/
-│   └── ToolSummaryProjection.java
-│
-├── repository/
-│   ├── ToolRepository.java
-│   └── CategoryRepository.java
-│
-├── service/
-│   └── ToolService.java
-│
-└── AiBookshelfApplication.java
+USERS                         CATEGORIES
+-----                         ----------
+id (PK)                       id (PK)
+name                          name (UNIQUE)
+email (UNIQUE)                    |
+password                          | 1
+   |                              |
+   | 1                            | many
+   |                              |
+   | many                         |
+TOOLS <---------------------------+
+-----
+id (PK)
+user_id (FK, NOT NULL)
+category_id (FK, NOT NULL)
+name
+description
+website_url
+pricing
+logo_url
 ```
 
-### Architecture Layers
-
-**1. Controller Layer**
-- Handles incoming HTTP requests.
-- Exposes REST API endpoints.
-- Passes requests to the service layer.
-- Returns appropriate HTTP responses.
-
-**2. Service Layer**
-- Contains business logic.
-- Handles tool creation, retrieval, updating, and deletion.
-- Manages category creation and assignment.
-- Performs duplicate checks.
-
-**3. Repository Layer**
-- Communicates with the database.
-- Uses Spring Data JPA.
-- Performs database operations through `JpaRepository`.
-
-**4. Entity Layer**
-- Represents database tables.
-- Defines relationships between tools and categories.
-
-**5. DTO Layer**
-- Separates API request and response structures from database entities.
-- Provides structured data transfer.
-
-**6. Exception Layer**
-- Handles application exceptions centrally.
-- Returns meaningful error messages and HTTP status codes.
-
----
-
-## ✅ Implemented Features
-
-### Phase 1: Project Setup & Database Configuration
-
-- Created the Spring Boot application.
-- Configured Maven dependencies.
-- Connected the application to MySQL.
-- Configured database properties using environment variables.
-- Established the initial project structure.
-
-### Phase 2: Entity, Repository & Database Persistence
-
-- Created `ToolEntity` to represent AI tools.
-- Implemented `ToolRepository` using `JpaRepository`.
-- Configured entity identifiers using `@Id` and `@GeneratedValue`.
-- Implemented database persistence using Spring Data JPA.
-- Verified database operations.
-
-### Phase 3: CRUD REST APIs
-
-Implemented RESTful APIs for managing AI tools.
-
-| HTTP Method | Operation | Description |
-|---|---|---|
-| POST | Create Tool | Add a new AI tool |
-| GET | Get All Tools | Retrieve all stored tools |
-| GET | Get Tool by ID | Retrieve a specific tool |
-| PUT | Update Tool | Update existing tool details |
-| DELETE | Delete Tool | Remove a tool |
-
-Additional implementation:
-- Created request and response DTOs.
-- Configured ModelMapper.
-- Implemented Controller and Service layers.
-- Tested API endpoints using Postman.
-
-### Phase 4: Validation & Exception Handling
-
-Implemented request validation and centralized exception handling.
-
-**Input Validation**
-
-Used Jakarta Bean Validation annotations:
-
-- `@NotBlank` – Prevents empty or blank values.
-- `@Size` – Restricts minimum and maximum input length.
-- `@Pattern` – Validates input against a specified pattern.
-
-**Custom Exception Handling**
-
-Implemented:
-- `ToolNotFoundException`
-- `GlobalExceptionHandler`
-- `ErrorResponseDto`
-
-Handled:
-- Invalid request data.
-- Missing tool records.
-- Internal server errors.
-
-**Structured Error Responses**
-
-Errors are returned in a consistent JSON format.
-
-Example:
-
-```json
-{
-  "error": "Not Found",
-  "message": "Tool not found with id: 100",
-  "status": 404,
-  "timestamp": "2026-11-11T19:05:47"
-}
-```
-
-### Phase 5: Entity Relationships & Database Design
-
-Implemented relational database design to connect AI tools with their respective categories.
-
-**1. Category Management**
-
-Created:
-- `CategoryEntity`
-- `CategoryRepository`
-
-**2. One-to-Many Relationship**
-
-One category can contain multiple AI tools.
-
-Implemented using:
-
-```java
-@OneToMany(mappedBy = "category")
-private List<ToolEntity> tools = new ArrayList<>();
-```
-
-**3. Many-to-One Relationship**
-
-Each AI tool belongs to one category.
-
-Implemented using:
-
-```java
-@ManyToOne(fetch = FetchType.LAZY)
-@JoinColumn(name = "category_id", nullable = false)
-private CategoryEntity category;
-```
-
-**4. Automatic Category Creation**
-
-Implemented `getOrCreateCategory()` in the service layer.
-
-- Checks whether a category already exists.
-- Reuses an existing category when available.
-- Creates a new category when it does not exist.
-- Assigns the category to the corresponding tool.
-
-**5. Duplicate Validation**
-
-Implemented duplicate checks using Spring Data JPA derived query methods:
-
-```java
-boolean existsByName(String name);
-
-boolean existsByWebsiteUrl(String websiteUrl);
-```
-
-Created `ToolAlreadyExistsException` to prevent duplicate tool names and website URLs.
-
-Duplicate entries return:
-
-```text
-409 Conflict
-```
-
-**6. Updated CRUD Operations**
-
-Updated the service layer to support category relationships across create, read, update, and delete operations.
-
-**7. Improved Delete Response**
-
-The DELETE endpoint returns a confirmation message:
-
-```text
-Tool deleted successfully.
-```
-
-### Phase 6: Pagination, Sorting & Category Filtering
-
-Improved the GET all-tools API to handle larger collections efficiently and allow clients to narrow and organize results.
-
-**1. Pagination**
-- Used Spring Data's `Pageable` and `Page` abstractions.
-- Added page and size query parameters.
-- Returned page metadata such as `totalElements`, `totalPages`, `number`, and `size`.
-
-**2. Sorting**
-- Supports sorting through Spring's `sort` query parameter.
-- Supports ascending and descending order for fields such as `name` and `id`.
-
-**3. Category Filtering**
-- Added the derived repository query `findByCategory_Name(...)`.
-- Added service logic to retrieve tools for a selected category.
-- Kept the category parameter optional, so the same endpoint can return all tools or filter by category.
-
-**4. Pagination Parameter Validation**
-- Rejects negative page numbers with `400 Bad Request`.
-- Rejects page sizes less than or equal to zero with `400 Bad Request`.
-- Returns a clear validation message for invalid pagination parameters.
-
-**Example requests**
-```http
-GET /api/tools?page=0&size=5
-GET /api/tools?page=0&size=5&sort=name,asc
-GET /api/tools?page=0&size=5&category=Coding
-GET /api/tools?page=0&size=5&sort=name,asc&category=Coding
-```
-
-### Phase 7: Search Functionality
-
-Implemented keyword-based search across AI tool names, descriptions, and category names.
-
-**1. Repository Search**
-
-- Added a Spring Data JPA derived query using `Containing` and `IgnoreCase`.
-- Searches across the tool name, description, and related category name.
-- Uses `OR` conditions, so a match in any of the three fields is returned.
-
-**2. Service Layer**
-
-- Added `searchTools()` to pass the search keyword to the repository.
-- Maps matching `ToolEntity` records to `ToolResponseDto`.
-- Preserves pagination metadata using `Page.map()`.
-
-**3. Search API**
-
-Added the endpoint:
-
-```http
-GET /api/tools/search?keyword=coding&page=0&size=5
-```
-
-The endpoint supports:
-- Partial keyword matching.
-- Case-insensitive matching.
-- Searching tool names, descriptions, and category names.
-- Pagination and sorting through Spring Data's `Pageable`.
-
-**4. Search Input Validation & Exception Handling**
-
-- Rejects blank search keywords with `400 Bad Request`.
-- Trims leading and trailing whitespace from keywords.
-- Rejects negative page numbers and page sizes less than or equal to zero.
-- Handles missing required query parameters through `MissingServletRequestParameterException` in `GlobalExceptionHandler`, returning `400 Bad Request` instead of an internal server error.
-
-**Example requests**
-
-```http
-GET /api/tools/search?keyword=cursor&page=0&size=5
-GET /api/tools/search?keyword=coding&page=0&size=5&sort=name,asc
-GET /api/tools/search?keyword=research&page=0&size=5
-```
-
----
-
-### Phase 8.1: Spring Data JPA Projections
-
-Implemented and tested three projection approaches to retrieve selected fields without loading complete tool entities for these read operations.
-
-**1. Interface-Based Projection**
-
-- Created `ToolSummaryProjection` with getters for tool name, website URL, and category name.
-- Added a JPQL query with aliases matching the projection getter properties.
-- Implemented the repository, service, and controller layers.
-
-Endpoint:
-
-```http
-GET /api/tools/summaries
-```
-
-**2. Class-Based / DTO Projection**
-
-- Created `ToolSummaryDto` as a Java record.
-- Used a JPQL constructor expression (`SELECT NEW`) to instantiate the DTO directly from selected query values.
-- Implemented the repository, service, and controller layers.
-
-Endpoint:
-
-```http
-GET /api/tools/summaries/dto
-```
-
-**3. Dynamic Projection**
-
-- Added a generic repository method accepting `Class<T>`.
-- Added a service method that accepts the requested projection type.
-- Demonstrated selecting a projection type at runtime.
-
-Endpoint:
-
-```http
-GET /api/tools/dynamic-summary?keyword=ChatGPT
-```
-
-**Testing**
-
-- Successfully tested all three projection endpoints using Postman.
-- Verified that the responses contain the requested summary fields: tool name, website URL, and category name.
-
----
-
-## 🗄️ Database Design
-
-The application currently uses two main entities.
-
-### Categories Table
-
-| Column | Description |
-|---|---|
-| id | Primary key |
-| name | Unique category name |
-
-### Tools Table
-
-| Column | Description |
-|---|---|
-| id | Primary key |
-| name | AI tool name |
-| description | Tool description |
-| category_id | Foreign key referencing categories |
-| website_url | Official website URL |
-| pricing | Pricing information |
-| logo_url | Logo URL field |
-
-### Entity Relationship
-
-```text
-       CATEGORIES
-       ----------
-       id (PK)
-       name
-           |
-           | 1
-           |
-           | 
-           | Many
-           |
-         TOOLS
-         -----
-         id (PK)
-         name
-         description
-         category_id (FK)
-         website_url
-         pricing
-         logo_url
-```
-
-**Relationship:** One Category → Many Tools.
-
----
-
-## 🔌 API Endpoints
-
-Base URL:
-
-```text
-http://localhost:8080/api/tools
-```
+### Relationships and constraints
+
+- **User → Tools: one-to-many.** A user owns many tools; each tool has one mandatory owner.
+- **Category → Tools: one-to-many.** A shared category classifies many tool records; each tool has one mandatory category.
+- User email is globally unique.
+- Category name is globally unique.
+- Tool name is unique per user via `(user_id, name)`.
+- Tool website URL is unique per user via `(user_id, website_url)`.
+- The `idx_tool_user_category` index supports user/category lookups.
+
+Two users can therefore save ChatGPT independently while referencing the same shared AI category.
+
+## Implemented backend functionality
+
+- Spring Boot project and MySQL configuration using environment variables.
+- Tool, category, and user entities.
+- Controller, service, repository, DTO, configuration, and exception layers.
+- Tool create, read, update, and delete operations.
+- Jakarta request validation and centralized exception handling.
+- Category lookup/reuse and creation.
+- Duplicate checks scoped to an individual user's bookshelf.
+- Pagination and sorting with Spring Data `Pageable`.
+- Category filtering within a user's bookshelf.
+- Case-insensitive keyword search across tool name, description, and category.
+- Interface-based, DTO/class-based, and dynamic JPA projections.
+- Ownership-aware repository queries for listing, lookup, duplicate checks, search, filtering, and summaries.
+
+**Security limitation:** controllers currently accept a caller-supplied `userId`. Although the service scopes tool queries to that ID, a caller can supply another user's ID. Authentication and authorization are not implemented, so this is not yet a secure multi-user boundary.
+
+## API reference
+
+Base URL: `http://localhost:8080`. Current tool endpoints require a `userId` query parameter.
 
 | Method | Endpoint | Description |
 |---|---|---|
-| POST | `/api/tools` | Create a tool |
-| GET | `/api/tools` | Retrieve tools with optional pagination, sorting, and category filtering |
-| GET | `/api/tools/search` | Search tools by name, description, or category with pagination and sorting |
-| GET | `/api/tools/summaries` | Retrieve tool summaries using interface-based projection |
-| GET | `/api/tools/summaries/dto` | Retrieve tool summaries using DTO projection |
-| GET | `/api/tools/dynamic-summary` | Search tool summaries using dynamic projection |
-| GET | `/api/tools/{id}` | Retrieve a tool by ID |
-| PUT | `/api/tools/{id}` | Update a tool |
-| DELETE | `/api/tools/{id}` | Delete a tool |
+| POST | `/api/tools?userId={id}` | Add a tool |
+| GET | `/api/tools?userId={id}` | List user's tools |
+| GET | `/api/tools?userId={id}&category={name}` | Filter by category |
+| GET | `/api/tools/search?userId={id}&keyword={text}` | Search user's tools |
+| GET | `/api/tools/{toolId}?userId={id}` | Get owned tool |
+| PUT | `/api/tools/{toolId}?userId={id}` | Update owned tool |
+| DELETE | `/api/tools/{toolId}?userId={id}` | Delete owned tool |
+| GET | `/api/tools/summaries?userId={id}` | Interface projection |
+| GET | `/api/tools/summaries/dto?userId={id}` | DTO projection |
+| GET | `/api/tools/dynamic-summary?userId={id}&keyword={text}` | Dynamic projection search |
 
-### Example: Create an AI Tool
+### Create a tool
 
-**POST** `/api/tools`
-
-Request Body:
+**POST** `/api/tools?userId=1`
 
 ```json
 {
@@ -471,104 +125,70 @@ Request Body:
 }
 ```
 
-Example Response:
-
-```json
-{
-  "id": 1,
-  "name": "ChatGPT",
-  "description": "AI-powered assistant",
-  "category": "AI",
-  "websiteUrl": "https://chatgpt.com",
-  "pricing": "Freemium"
-}
-```
-
-### Pagination, Sorting & Filtering
-
-The GET all-tools endpoint accepts these optional query parameters:
-
-| Parameter | Description | Example |
-|---|---|---|
-| `page` | Zero-based page index | `page=0` |
-| `size` | Maximum number of records per page | `size=5` |
-| `sort` | Field and direction | `sort=name,asc` |
-| `category` | Category name to filter by | `category=Coding` |
-
-Example:
+### Pagination, filtering, and search
 
 ```http
-GET http://localhost:8080/api/tools?page=0&size=5&sort=name,asc&category=Coding
+GET /api/tools?userId=1&page=0&size=5&sort=name,asc
+GET /api/tools?userId=1&page=0&size=5&category=AI
+GET /api/tools/search?userId=1&keyword=assistant&page=0&size=5
 ```
 
-Invalid pagination values return `400 Bad Request`. A valid query for a category with no matching tools returns an empty page.
+Search is partial and case-insensitive across tool name, description, and category name.
 
-### Search API
-
-The search endpoint accepts these query parameters:
-
-| Parameter | Description | Example |
-|---|---|---|
-| `keyword` | Required search text | `keyword=coding` |
-| `page` | Zero-based page index | `page=0` |
-| `size` | Maximum number of records per page | `size=5` |
-| `sort` | Field and sort direction | `sort=name,asc` |
-
-Example:
-
-```http
-GET http://localhost:8080/api/tools/search?keyword=coding&page=0&size=5&sort=name,asc
-```
-
-Search is partial and case-insensitive, and checks tool name, description, and category name. Missing or blank keywords and invalid pagination values return `400 Bad Request`.
-
-### HTTP Status Codes
-
-| Status Code | Meaning |
+| HTTP status | Meaning |
 |---|---|
-| 200 | Request successful |
-| 400 | Bad request / validation failure |
-| 404 | Resource not found |
-| 409 | Duplicate resource conflict |
-| 500 | Internal server error |
+| 200 | Successful request |
+| 400 | Invalid request or validation failure |
+| 404 | Tool not found for supplied owner and tool ID |
+| 409 | Duplicate name or URL in the same bookshelf |
+| 500 | Unexpected server error |
 
----
+## Project structure
 
-## ⚙️ Getting Started
+```text
+src/main/java/com/Organise/AI_Bookshelf/
+├── config/
+├── controller/
+├── dto/
+├── entity/
+│   ├── UserEntity.java
+│   ├── ToolEntity.java
+│   └── CategoryEntity.java
+├── exception/
+├── projection/
+├── repository/
+├── service/
+└── AiBookshelfApplication.java
+
+src/main/resources/
+├── application.properties
+├── application-dev.properties
+└── application-prod.properties
+```
+
+## Run locally
 
 ### Prerequisites
-
-Make sure you have the following installed:
-
-- Java JDK
-- Maven
-- MySQL Server
+- JDK 25
+- MySQL
+- Git
 - IntelliJ IDEA or another Java IDE
-- Postman
+- Postman (for API testing)
 
-### 1. Clone the Repository
+### 1. Clone the repository
 
 ```bash
 git clone https://github.com/Shifa-Abida/AI_Bookshelf.git
+cd AI_Bookshelf
 ```
 
-### 2. Open the Project
-
-Open the cloned project in IntelliJ IDEA.
-
-### 3. Configure MySQL
-
-Create a MySQL database for the application.
+### 2. Create the database
 
 ```sql
 CREATE DATABASE ai_bookshelf;
 ```
 
-### 4. Configure Environment Variables
-
-The application uses environment variables for database configuration.
-
-Configure the following:
+### 3. Configure environment variables
 
 ```text
 DB_URL=jdbc:mysql://localhost:3306/ai_bookshelf
@@ -576,107 +196,66 @@ DB_USERNAME=your_mysql_username
 DB_PASSWORD=your_mysql_password
 ```
 
-Do not commit actual database credentials to GitHub.
+Never commit real credentials.
 
-### 5. Run the Application
+### 4. Run
 
-Run `AiBookshelfApplication.java` from your IDE, or use Maven:
-
-```bash
-./mvnw spring-boot:run
-```
-
-On Windows:
-
+Windows:
 ```bash
 mvnw.cmd spring-boot:run
 ```
 
-The application will run at:
-
-```text
-http://localhost:8080
+macOS/Linux:
+```bash
+./mvnw spring-boot:run
 ```
 
----
+The application uses the `dev` profile by default. Development currently enables Hibernate schema auto-update; production uses schema validation. Add controlled database migrations before production deployment.
 
-## 🧪 API Testing
+## Development status
 
-CRUD operations, validation rules, duplicate checks, category relationships, pagination, sorting, category filtering, keyword search, and invalid request parameters have been tested using Postman.
-
-Testing includes:
-
-- Creating AI tools.
-- Retrieving all tools.
-- Retrieving tools by ID.
-- Updating tool information.
-- Deleting tools.
-- Automatic category creation.
-- Reusing existing categories.
-- Preventing duplicate tool names.
-- Preventing duplicate website URLs.
-- Handling invalid requests and missing records.
-- Retrieving results page by page.
-- Sorting results in ascending and descending order.
-- Filtering tools by category.
-- Combining pagination, sorting, and category filtering.
-- Returning empty results for categories with no matches.
-- Handling out-of-range page requests.
-- Rejecting negative page numbers and non-positive page sizes.
-- Searching by full and partial keywords.
-- Searching tool names, descriptions, and category names.
-- Verifying case-insensitive search and whitespace trimming.
-- Combining search with pagination and sorting.
-- Retrieving selected tool fields using interface-based projection.
-- Retrieving selected tool fields using DTO projection and JPQL constructor expressions.
-- Searching tool summaries using dynamic projection.
-- Handling empty results, blank keywords, and missing keywords.
-
----
-
-## 🚀 Future Enhancements
-
-The project is actively under development. Planned improvements include:
-
-- [ ] Advanced search enhancements beyond basic keyword search.
-- [ ] Improved database query optimization.
-- [ ] Spring Security integration.
-- [ ] JWT-based authentication and authorization.
-- [ ] User management.
-- [ ] AI tool logo retrieval and management.
-- [ ] AWS S3 integration for file storage.
-- [ ] API documentation using Swagger / OpenAPI.
-- [ ] Unit and integration testing using JUnit and Mockito.
-- [ ] Docker containerization.
-- [ ] Cloud deployment.
-- [ ] Caching and performance optimization.
-
----
-
-## 📌 Current Development Status
-
-| Phase | Description | Status |
+| Area | Status | Notes |
 |---|---|---|
-| Phase 1 | Project Setup & Database Configuration | Completed |
-| Phase 2 | Entity, Repository & Persistence | Completed |
-| Phase 3 | CRUD REST APIs | Completed |
-| Phase 4 | Validation & Exception Handling | Completed |
-| Phase 5 | Entity Relationships & Database Design | Completed |
-| Phase 6 | Pagination, Sorting & Filtering | Completed |
-| Phase 7 | Search Functionality | Completed |
-| Phase 8.1 | Spring Data JPA Projections | Completed |
-| Phase 8.2 onward | Hibernate Entity Lifecycle, Persistence Context & Database Optimization | In Progress / Planned |
-| Future Enhancements | Security, Testing, Cloud & Deployment | Planned |
+| Spring Boot and MySQL setup | Implemented | Environment-based DB configuration |
+| Tool CRUD | Implemented | Current endpoints accept `userId` |
+| Validation and exception handling | Implemented | Centralized handler |
+| Category relationship | Implemented | Shared category reference |
+| User entity and ownership mapping | Implemented in entities | Mandatory tool owner |
+| Per-user duplicate constraints | Implemented in entity mapping | Composite unique constraints |
+| User-scoped repository queries | Implemented | CRUD lookup, listing, search, filtering, projections |
+| User-aware service/controller flow | Implemented | Uses supplied `userId` |
+| Pagination, sorting, filtering | Implemented | User-scoped |
+| Search and projections | Implemented | User-scoped |
+| Registration/login APIs | Not implemented | UserRepository exists; no auth flow |
+| Spring Security / JWT | Not implemented | Needed before production |
+| Authenticated ownership enforcement | Pending | Replace request `userId` with principal |
+| Cross-user isolation integration tests | Pending | Test overlapping tools across two users |
+| Comprehensive automated tests | Pending | Current test source only has a context-load test |
+| Database migrations | Pending | No migration scripts/tool in repository |
+| Frontend | Not present | Backend repository only |
+| Deployment / production hardening | Pending | |
 
----
+## Next milestones
 
-## 👩‍💻 Developer
+1. **Verify personal bookshelf isolation:** create two users with the same tool name and URL; prove list, search, filtering, update, and delete remain independent.
+2. Add repository, service, controller, and integration tests, including cross-user access attempts.
+3. Implement registration and login with secure password hashing.
+4. Add Spring Security and JWT (or an equivalent secure authentication strategy).
+5. Remove client-controlled `userId` from normal tool endpoints; derive ownership from the authenticated principal.
+6. Add database migrations and production-safe schema management.
+7. Document the API with OpenAPI/Swagger and maintain a complete Postman collection.
+8. Build the frontend and deploy the secured application.
+
+## Learning roadmap
+
+Core Spring Boot and Spring Data JPA work completed so far includes CRUD, entity relationships, validation, exception handling, pagination, sorting, filtering, search, and projections. Continue with Hibernate persistence-context and advanced JPA topics alongside the personal-user architecture.
+
+## Developer
 
 **Shifa Abida**
 
 - GitHub: [Shifa-Abida](https://github.com/Shifa-Abida)
-- LinkedIn: [Shifa Abida](https://www.linkedin.com/in/shifa-a-7b26ba2a6/)
+- Repository: [AI_Bookshelf](https://github.com/Shifa-Abida/AI_Bookshelf)
 
 ---
-
-⭐ **AI Bookshelf is an ongoing learning and development project. More features and improvements will be added as development progresses.**
+AI Bookshelf is an ongoing backend project focused on clean architecture, relational database design, and secure user-specific data ownership.
