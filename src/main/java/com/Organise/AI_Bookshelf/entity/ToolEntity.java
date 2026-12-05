@@ -18,15 +18,12 @@ import lombok.Setter;
                         columnNames = {"user_id", "website_url"}
                 )
         },
-
-
         indexes = {
                 @Index(
-                        name = "idx_tool_category",
+                        name = "idx_tool_user_category",
                         columnList = "user_id, category_id"
                 )
         }
-
 )
 
 @Getter

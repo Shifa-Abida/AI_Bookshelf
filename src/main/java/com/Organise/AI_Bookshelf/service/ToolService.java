@@ -1,3 +1,4 @@
+
 package com.Organise.AI_Bookshelf.service;
 
 import com.Organise.AI_Bookshelf.dto.ToolRequestDto;
@@ -5,32 +6,53 @@ import com.Organise.AI_Bookshelf.dto.ToolResponseDto;
 import com.Organise.AI_Bookshelf.dto.ToolSummaryDto;
 import com.Organise.AI_Bookshelf.entity.CategoryEntity;
 import com.Organise.AI_Bookshelf.entity.ToolEntity;
+import com.Organise.AI_Bookshelf.entity.UserEntity;
 import com.Organise.AI_Bookshelf.exception.ToolAlreadyExistsException;
 import com.Organise.AI_Bookshelf.exception.ToolNotFoundException;
 import com.Organise.AI_Bookshelf.projection.ToolSummaryProjection;
-import com.Organise.AI_Bookshelf.repository.ToolRepository;
 import com.Organise.AI_Bookshelf.repository.CategoryRepository;
+import com.Organise.AI_Bookshelf.repository.ToolRepository;
+import com.Organise.AI_Bookshelf.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.modelmapper.ModelMapper;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.modelmapper.ModelMapper;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
-
 import java.util.List;
-import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
 public class ToolService {
 
     private final ToolRepository toolRepository;
+    private final UserRepository userRepository;
     private final ModelMapper modelMapper;
     private final CategoryRepository categoryRepository;
 
-    private CategoryEntity getOrCreateCategory(String categoryName) {
+    // Find a user or reject the request
+    private UserEntity getUser(Long userId) {
+        return userRepository.findById(userId)
+                .orElseThrow(() ->
+                        new IllegalArgumentException(
+                                "User not found with id: " + userId
+                        )
+                );
+    }
 
+    // Find a tool only if it belongs to the requested user
+    private ToolEntity getUserTool(Long id, Long userId) {
+        return toolRepository.findByIdAndUser_Id(id, userId)
+                .orElseThrow(() ->
+                        new ToolNotFoundException(
+                                "Tool not found with id: " + id
+                        )
+                );
+    }
+
+    // Find an existing shared category or create it
+    private CategoryEntity getOrCreateCategory(String categoryName) {
         return categoryRepository.findByName(categoryName)
                 .orElseGet(() -> {
                     CategoryEntity newCategory = new CategoryEntity();
@@ -39,6 +61,7 @@ public class ToolService {
                 });
     }
 
+    // Convert entity into response DTO
     private ToolResponseDto mapToResponse(ToolEntity toolEntity) {
 
         ToolResponseDto response = new ToolResponseDto();
@@ -53,112 +76,144 @@ public class ToolService {
         return response;
     }
 
+    // Save a tool for a specific user
+    public ToolResponseDto saveTool(Long userId, ToolEntity toolEntity) {
 
-    // Save a new tool
-    public ToolResponseDto saveTool(ToolEntity toolEntity) {
+        UserEntity user = getUser(userId);
+        toolEntity.setUser(user);
+
         return mapToResponse(toolRepository.save(toolEntity));
     }
 
-    // Get all tools
-    public Page<ToolResponseDto> getAllTools(Pageable pageable) {
-        Page<ToolEntity> toolEntities = toolRepository.findAll(pageable);
-        return toolEntities.map(this::mapToResponse);
+    // Get all tools belonging to a user
+    public Page<ToolResponseDto> getAllTools(
+            Long userId,
+            Pageable pageable
+    ) {
+        Page<ToolEntity> tools =
+                toolRepository.findAllByUser_Id(userId, pageable);
 
+        return tools.map(this::mapToResponse);
     }
 
-    // Get lightweight tool summaries using interface projection
-    public List<ToolSummaryProjection> getAllToolSummaries() {
-
-        return toolRepository.findAllToolSummaries();
-
+    // Interface-based projection
+    public List<ToolSummaryProjection> getAllToolSummaries(Long userId) {
+        return toolRepository.findToolSummariesByUserId(userId);
     }
 
-    // Get tool summaries using DTO projection
-    public List<ToolSummaryDto> getAllToolSummariesUsingDto() {
-
-        return toolRepository.findAllToolSummariesUsingDto();
-
+    // DTO-based projection
+    public List<ToolSummaryDto> getAllToolSummariesUsingDto(Long userId) {
+        return toolRepository.findToolSummariesUsingDtoByUserId(userId);
     }
 
-    // Search tools by name using dynamic projection
-    public <T> List<T> searchToolSummaries(String keyword, Class<T> projectionType) {
-        return toolRepository.findByNameContainingIgnoreCase(
+    // Dynamic projection
+    public <T> List<T> searchToolSummaries(
+            Long userId,
+            String keyword,
+            Class<T> projectionType
+    ) {
+        return toolRepository.findByUser_IdAndNameContainingIgnoreCase(
+                userId,
                 keyword,
                 projectionType
         );
     }
 
-
-    // Search tools by name, description, or category
+    // Search by name, description, or category
     public Page<ToolResponseDto> searchTools(
-            String keyword, Pageable pageable) {
+            Long userId,
+            String keyword,
+            Pageable pageable
+    ) {
+        Page<ToolEntity> tools =
+                toolRepository.searchUserTools(userId, keyword, pageable);
 
-        Page<ToolEntity> toolPage =
-                toolRepository
-                        .findByNameContainingIgnoreCaseOrDescriptionContainingIgnoreCaseOrCategory_NameContainingIgnoreCase(
-                                keyword,
-                                keyword,
-                                keyword,
-                                pageable
-                        );
-
-        return toolPage.map(this::mapToResponse);
+        return tools.map(this::mapToResponse);
     }
 
+    // Get one tool by ID, belonging to the specified user
+    public ResponseEntity<ToolResponseDto> getToolById(
+            Long userId,
+            Long id
+    ) {
+        ToolEntity tool = getUserTool(id, userId);
 
-    // Get a tool by ID
-    public ResponseEntity<ToolResponseDto> getToolById(Long id) {
-        ToolEntity toolEntity = toolRepository.findById(id).orElseThrow(() -> new ToolNotFoundException("Tool not found with id: " + id));
-        return ResponseEntity.ok(mapToResponse(toolEntity));
+        return ResponseEntity.ok(mapToResponse(tool));
     }
 
-   // Create a new tool
-    public ToolResponseDto createTool(ToolRequestDto toolDto) {
+    // Create a new tool for a user
+    public ToolResponseDto createTool(
+            Long userId,
+            ToolRequestDto toolDto
+    ) {
 
-        if (toolRepository.existsByName(toolDto.getName())) {
+        UserEntity user = getUser(userId);
+
+        // Check duplicate name within this user's bookshelf
+        if (toolRepository.existsByUser_IdAndName(
+                userId, toolDto.getName())) {
+
             throw new ToolAlreadyExistsException(
-                    "Tool with this name already exists."
+                    "You already have a tool with this name."
             );
         }
 
-        // Check duplicate website URL
-        if (toolRepository.existsByWebsiteUrl(toolDto.getWebsiteUrl())) {
+        // Check duplicate website URL within this user's bookshelf
+        if (toolDto.getWebsiteUrl() != null
+                && !toolDto.getWebsiteUrl().isBlank()
+                && toolRepository.existsByUser_IdAndWebsiteUrl(
+                userId, toolDto.getWebsiteUrl())) {
+
             throw new ToolAlreadyExistsException(
-                    "Tool with this website URL already exists."
+                    "You already have a tool with this website URL."
             );
         }
 
-        ToolEntity toolEntity = new ToolEntity();
+        ToolEntity tool = new ToolEntity();
 
-        toolEntity.setName(toolDto.getName());
-        toolEntity.setDescription(toolDto.getDescription());
-        toolEntity.setWebsiteUrl(toolDto.getWebsiteUrl());
-        toolEntity.setPricing(toolDto.getPricing());
+        tool.setUser(user);
+        tool.setName(toolDto.getName());
+        tool.setDescription(toolDto.getDescription());
+        tool.setWebsiteUrl(toolDto.getWebsiteUrl());
+        tool.setPricing(toolDto.getPricing());
 
-        CategoryEntity categoryEntity = getOrCreateCategory(toolDto.getCategory());
-        toolEntity.setCategory(categoryEntity);
-        ToolEntity savedToolEntity = toolRepository.save(toolEntity);
+        CategoryEntity category =
+                getOrCreateCategory(toolDto.getCategory());
 
-        return mapToResponse(savedToolEntity);
+        tool.setCategory(category);
+
+        ToolEntity savedTool = toolRepository.save(tool);
+
+        return mapToResponse(savedTool);
     }
 
-    // Update an existing tool
-    public ToolResponseDto updateTool(Long id, ToolRequestDto toolDto) {
+    // Update a tool only if it belongs to the specified user
+    public ToolResponseDto updateTool(
+            Long userId,
+            Long id,
+            ToolRequestDto toolDto
+    ) {
 
-        ToolEntity existingTool = toolRepository.findById(id)
-                .orElseThrow(() -> new ToolNotFoundException("Tool not found with id: " + id));
+        ToolEntity existingTool = getUserTool(id, userId);
 
-        // Check duplicate tool name
-        if (toolRepository.existsByNameAndIdNot(toolDto.getName(), id)) {
+        // Check duplicate name within this user's bookshelf
+        if (toolRepository.existsByUser_IdAndNameAndIdNot(
+                userId, toolDto.getName(), id)) {
+
             throw new ToolAlreadyExistsException(
-                    "Another tool with this name already exists.");
+                    "Another tool with this name already exists in your bookshelf."
+            );
         }
 
-        // Check duplicate website URL
-        if (toolRepository.existsByWebsiteUrlAndIdNot(
-                toolDto.getWebsiteUrl(), id)) {
+        // Check duplicate website URL within this user's bookshelf
+        if (toolDto.getWebsiteUrl() != null
+                && !toolDto.getWebsiteUrl().isBlank()
+                && toolRepository.existsByUser_IdAndWebsiteUrlAndIdNot(
+                userId, toolDto.getWebsiteUrl(), id)) {
+
             throw new ToolAlreadyExistsException(
-                    "Another tool with this website URL already exists.");
+                    "Another tool with this website URL already exists in your bookshelf."
+            );
         }
 
         existingTool.setName(toolDto.getName());
@@ -166,20 +221,37 @@ public class ToolService {
         existingTool.setWebsiteUrl(toolDto.getWebsiteUrl());
         existingTool.setPricing(toolDto.getPricing());
 
-        CategoryEntity categoryEntity = getOrCreateCategory(toolDto.getCategory());
-        existingTool.setCategory(categoryEntity);
+        CategoryEntity category =
+                getOrCreateCategory(toolDto.getCategory());
+
+        existingTool.setCategory(category);
 
         ToolEntity updatedTool = toolRepository.save(existingTool);
 
         return mapToResponse(updatedTool);
     }
 
-    // Delete a tool by ID
-    public void deleteTool(Long id) {
-        ToolEntity existingTool = toolRepository.findById(id)
-                .orElseThrow(() -> new ToolNotFoundException("Tool not found with id: " + id));
+    // Delete a tool only if it belongs to the specified user
+    public void deleteTool(Long userId, Long id) {
+
+        ToolEntity existingTool = getUserTool(id, userId);
 
         toolRepository.delete(existingTool);
     }
 
+    // Get tools by category within one user's bookshelf
+    public Page<ToolResponseDto> getToolsByCategory(
+            Long userId,
+            String categoryName,
+            Pageable pageable
+    ) {
+        Page<ToolEntity> tools =
+                toolRepository.findByUser_IdAndCategory_Name(
+                        userId,
+                        categoryName,
+                        pageable
+                );
+
+        return tools.map(this::mapToResponse);
+    }
 }

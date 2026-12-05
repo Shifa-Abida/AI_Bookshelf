@@ -1,37 +1,34 @@
+
 package com.Organise.AI_Bookshelf.controller;
 
 import com.Organise.AI_Bookshelf.dto.ToolRequestDto;
 import com.Organise.AI_Bookshelf.dto.ToolResponseDto;
 import com.Organise.AI_Bookshelf.dto.ToolSummaryDto;
-import com.Organise.AI_Bookshelf.exception.ToolNotFoundException;
 import com.Organise.AI_Bookshelf.projection.ToolSummaryProjection;
 import com.Organise.AI_Bookshelf.service.ToolService;
-import jakarta.persistence.EntityManager;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
-import org.springframework.http.HttpStatus;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import org.springframework.data.domain.Pageable;
 import java.util.List;
-import java.util.Optional;
 
 @RestController
 @RequiredArgsConstructor
 public class ToolController {
 
     private final ToolService toolService;
-    private final EntityManager entityManager;
 
-    // Search tools by keyword
+    // Search tools
     @GetMapping("/api/tools/search")
     public ResponseEntity<?> searchTools(
+            @RequestParam Long userId,
             @RequestParam String keyword,
             @RequestParam(required = false) Integer page,
             @RequestParam(required = false) Integer size,
-            Pageable pageable) {
+            Pageable pageable
+    ) {
 
         if (keyword.isBlank()) {
             return ResponseEntity.badRequest()
@@ -49,55 +46,63 @@ public class ToolController {
         }
 
         return ResponseEntity.ok(
-                toolService.searchTools(keyword.trim(), pageable)
+                toolService.searchTools(userId, keyword.trim(), pageable)
         );
     }
 
-
-
-    //crate a new tool
+    // Create a tool
     @PostMapping("/api/tools")
-    public ToolResponseDto createTool(@Valid @RequestBody ToolRequestDto toolDto) {
-        return toolService.createTool(toolDto);
+    public ToolResponseDto createTool(
+            @RequestParam Long userId,
+            @Valid @RequestBody ToolRequestDto toolDto
+    ) {
+        return toolService.createTool(userId, toolDto);
     }
 
-    // Get lightweight tool summaries using projection
+    // Interface-based projection
     @GetMapping("/api/tools/summaries")
-    public ResponseEntity<List<ToolSummaryProjection>> getAllToolSummaries() {
-
+    public ResponseEntity<List<ToolSummaryProjection>> getAllToolSummaries(
+            @RequestParam Long userId
+    ) {
         return ResponseEntity.ok(
-                toolService.getAllToolSummaries()
+                toolService.getAllToolSummaries(userId)
         );
     }
 
-    // Get tool summaries using DTO projection
+    // DTO-based projection
     @GetMapping("/api/tools/summaries/dto")
-    public ResponseEntity<List<ToolSummaryDto>> getAllToolSummariesUsingDto() {
-
+    public ResponseEntity<List<ToolSummaryDto>> getAllToolSummariesUsingDto(
+            @RequestParam Long userId
+    ) {
         return ResponseEntity.ok(
-                toolService.getAllToolSummariesUsingDto()
+                toolService.getAllToolSummariesUsingDto(userId)
         );
     }
 
+    // Dynamic projection
     @GetMapping("/api/tools/dynamic-summary")
     public ResponseEntity<List<ToolSummaryDto>> searchDynamicSummary(
+            @RequestParam Long userId,
             @RequestParam String keyword
     ) {
         return ResponseEntity.ok(
                 toolService.searchToolSummaries(
+                        userId,
                         keyword,
                         ToolSummaryDto.class
                 )
         );
     }
 
-    //get all tools
+    // Get all tools or filter by category
     @GetMapping("/api/tools")
     public ResponseEntity<?> getAllTools(
+            @RequestParam Long userId,
             @RequestParam(required = false) Integer page,
             @RequestParam(required = false) Integer size,
             @RequestParam(required = false) String category,
-            Pageable pageable) {
+            Pageable pageable
+    ) {
 
         if (page != null && page < 0) {
             return ResponseEntity.badRequest()
@@ -111,28 +116,46 @@ public class ToolController {
 
         if (category != null && !category.isBlank()) {
             return ResponseEntity.ok(
-                    toolService.searchTools(category, pageable));
+                    toolService.getToolsByCategory(
+                            userId,
+                            category,
+                            pageable
+                    )
+            );
         }
 
-        return ResponseEntity.ok(toolService.getAllTools(pageable));
+        return ResponseEntity.ok(
+                toolService.getAllTools(userId, pageable)
+        );
     }
 
-    //get a tool by id
+    // Get a tool by ID
     @GetMapping("/api/tools/{id}")
-    public ResponseEntity<ToolResponseDto> getToolById(@PathVariable Long id) {
-        return toolService.getToolById(id);
+    public ResponseEntity<ToolResponseDto> getToolById(
+            @RequestParam Long userId,
+            @PathVariable Long id
+    ) {
+        return toolService.getToolById(userId, id);
     }
 
-    //update a tool by id
+    // Update a tool
     @PutMapping("/api/tools/{id}")
-    public ToolResponseDto updateTool(@PathVariable Long id, @RequestBody ToolRequestDto toolDto) {
-        return toolService.updateTool(id, toolDto);
+    public ToolResponseDto updateTool(
+            @RequestParam Long userId,
+            @PathVariable Long id,
+            @Valid @RequestBody ToolRequestDto toolDto
+    ) {
+        return toolService.updateTool(userId, id, toolDto);
     }
 
-    //delete a tool by id
+    // Delete a tool
     @DeleteMapping("/api/tools/{id}")
-    public ResponseEntity<String> deleteTool(@PathVariable Long id) {
-        toolService.deleteTool(id);
+    public ResponseEntity<String> deleteTool(
+            @RequestParam Long userId,
+            @PathVariable Long id
+    ) {
+        toolService.deleteTool(userId, id);
+
         return ResponseEntity.ok("Tool deleted successfully");
     }
 }
